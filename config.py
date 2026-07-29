@@ -82,17 +82,21 @@ class RDConfig:
 @dataclass
 class CSMRIProblemConfig:
     img_size: int = 128
-    rays: int = 30
+    rays: int = 51
     wavelet: str = "haar"
     phantom_name: str = "shepp_logan"
     noise_sigma: Optional[float] = None
     snr_db: Optional[float] = 40.0
     seed: int = 42
+    fourier_representation: str = "nonredundant_real_orthonormal"
+    conjugate_symmetric_mask: bool = True
+    noise_coordinates: str = "independent_real_fourier"
+    noise_normalization: str = "exact_realized_snr"
 
 
 @dataclass
 class CSMRISweepConfig:
-    rays_list: Tuple[int, ...] = (16, 24, 30, 40)
+    rays_list: Tuple[int, ...] = (24, 30, 40, 51)
     snr_list: Tuple[Optional[float], ...] = (20.0, 30.0, 40.0, None)
     phantom_list: Tuple[str, ...] = ("shepp_logan",)
 
@@ -196,17 +200,19 @@ def get_experiment_config(exp_name: str) -> ExperimentConfig:
         cfg = ExperimentConfig()
         cfg.name = "csmri_compare"
         cfg.num_trials = 1
-        cfg.problem = CSMRIProblemConfig(img_size=128, rays=30, wavelet="haar")
+        # The corrected 51-ray mask has m_real=6198, closely matching the
+        # legacy 30-ray implementation's effective rank of 6188.
+        cfg.problem = CSMRIProblemConfig(img_size=128, rays=51, wavelet="haar")
         cfg.problem.snr_db = 40.0
 
-        cfg.AFLBreI.lam = 1.0
+        cfg.AFLBreI.lam = 2.0
         cfg.AFLBreI.batch_size = 128
         cfg.AFLBreI.beta = 1.0
         cfg.AFLBreI.q_batch_size = 32
         cfg.AFLBreI.num_iters = 20000
         cfg.AFLBreI.record_every = 500
 
-        cfg.oracle.lam = 1.0
+        cfg.oracle.lam = 2.0
         cfg.oracle.num_iters = 20000
         return cfg
 
@@ -216,22 +222,22 @@ def get_experiment_config(exp_name: str) -> ExperimentConfig:
         cfg.num_trials = 3
         cfg.problem = CSMRIProblemConfig(
             img_size=128,
-            rays=30,
+            rays=51,
             wavelet="haar",
             phantom_name="shepp_logan",
         )
         cfg.problem.snr_db = 40.0
 
-        cfg.AFLBreI.lam = 1.0
+        cfg.AFLBreI.lam = 2.0
         cfg.AFLBreI.batch_size = 100
         cfg.AFLBreI.beta = 1.0
         cfg.AFLBreI.q_batch_size = 16
         cfg.AFLBreI.num_iters = 20000
         cfg.AFLBreI.record_every = 500
 
-        cfg.oracle.lam = 1.0
+        cfg.oracle.lam = 2.0
         cfg.oracle.num_iters = 20000
-        cfg.csmri_sweep.rays_list = (16, 24, 30, 40)
+        cfg.csmri_sweep.rays_list = (24, 30, 40, 51)
         return cfg
 
     if exp_name == "csmri_noise_sweep":
@@ -240,20 +246,20 @@ def get_experiment_config(exp_name: str) -> ExperimentConfig:
         cfg.num_trials = 3
         cfg.problem = CSMRIProblemConfig(
             img_size=128,
-            rays=30,
+            rays=51,
             wavelet="haar",
             phantom_name="shepp_logan",
         )
         cfg.problem.snr_db = 40.0
 
-        cfg.AFLBreI.lam = 1.0
+        cfg.AFLBreI.lam = 2.0
         cfg.AFLBreI.batch_size = 100
         cfg.AFLBreI.beta = 1.0
         cfg.AFLBreI.q_batch_size = 16
         cfg.AFLBreI.num_iters = 20000
         cfg.AFLBreI.record_every = 500
 
-        cfg.oracle.lam = 1.0
+        cfg.oracle.lam = 2.0
         cfg.oracle.num_iters = 20000
         cfg.csmri_sweep.snr_list = (20.0, 30.0, 40.0, None)
         return cfg

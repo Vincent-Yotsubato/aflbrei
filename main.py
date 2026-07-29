@@ -369,6 +369,22 @@ def run_growing_batch_kkt_command(cfg, raw_dir, fig_dir, workers):
 def run_csmri_compare_command(cfg, raw_dir, fig_dir):
     print(f"Running CSMRI experiment (img_size={cfg.problem.img_size})...")
     result = run_csmri_trial(cfg, trial_seed=cfg.problem.seed)
+    problem_metadata = result["problem"]
+    realized_snr = problem_metadata["realized_snr_db"]
+    realized_snr_text = "inf" if realized_snr is None else f"{realized_snr:.8g}"
+    print(
+        "Corrected measurement model: "
+        f"m_real={problem_metadata['m_real']}, "
+        f"sampling_ratio={problem_metadata['sampling_ratio_real']:.6f}, "
+        f"realized_snr={realized_snr_text} dB"
+    )
+    print(
+        "Diagnostics: "
+        f"adjoint={problem_metadata['adjoint_relative_error']:.3e}, "
+        f"row_isometry={problem_metadata['row_isometry_relative_error']:.3e}, "
+        "consistency="
+        f"{problem_metadata['consistency_relative_residual']:.3e}"
+    )
 
     plot_mri_reconstruction(
         result["problem"]["img_true"],
@@ -421,7 +437,16 @@ def run_csmri_sweep_command(cfg, raw_dir, fig_dir, kind, workers):
     )
 
     for case_name, stats in result.items():
-        print(case_name)
+        problem_metadata = stats["problem"]
+        realized_snr = problem_metadata["realized_snr_db"]
+        realized_snr_text = (
+            "inf" if realized_snr is None else f"{realized_snr:.8g}"
+        )
+        print(
+            f"{case_name}: m_real={problem_metadata['m_real']}, "
+            f"sampling_ratio={problem_metadata['sampling_ratio_real']:.6f}, "
+            f"realized_snr={realized_snr_text} dB"
+        )
         for method in ["AFLBreI", "Oracle-LBreI"]:
             print(
                 f"  {method}: "

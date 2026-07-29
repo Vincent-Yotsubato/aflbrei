@@ -126,9 +126,13 @@ python main.py --exp csmri_compare
 Single CS-MRI reconstruction experiment. Compares AFLBreI and Oracle-LBreI on one compressed-sensing MRI reconstruction task.
 
 Current configuration:
-- Problem: Shepp-Logan CS-MRI, `img_size=128`, radial rays `30`, Haar wavelet, `snr_db=40`, `num_trials=1`.
-- AFLBreI: `lambda=1.0`, `K=20000`, update batch `B=128`, probe batch `M=32`, `beta=1.0`, `record_every=500`.
-- Oracle-LBreI: `lambda=1.0`, `K=20000`, `beta=1.0`, exact-gradient Polyak step, `record_every=1`.
+- Problem: Shepp-Logan CS-MRI, `img_size=128`, radial rays `51`, Haar wavelet, `snr_db=40`, `num_trials=1`.
+- Measurement model: the displayed radial mask is explicitly conjugate symmetric, while the algorithms use normalized nonredundant real Fourier coordinates. For the current 51-ray mask, `m_real=6198` and `m_real/n=0.3782958984375`.
+- Measurement-budget rationale: 51 corrected rays closely match the legacy 30-ray implementation's effective rank of 6188, while retaining the mathematically valid row-isometric real representation.
+- Noise and optimum: Gaussian noise is normalized exactly in the independent real measurement coordinates to realize the configured SNR. The operator has orthonormal rows, so every noisy datum is reachable and `f_star=0` exactly.
+- Diagnostics: raw JSON records the mask/orbit counts, realized sampling ratio and SNR, adjoint error, row-isometry error, and noisy-data consistency residual.
+- AFLBreI: `lambda=2.0`, `K=20000`, update batch `B=128`, probe batch `M=32`, `beta=1.0`, `record_every=500`.
+- Oracle-LBreI: `lambda=2.0`, `K=20000`, `beta=1.0`, exact-gradient Polyak step, `record_every=1`.
 
 ```bash
 python main.py --exp csmri_sampling_sweep
@@ -137,9 +141,10 @@ CS-MRI sampling-rate sensitivity experiment. Varies the number of radial samplin
 
 Current configuration:
 - Problem: Shepp-Logan CS-MRI, `img_size=128`, Haar wavelet, `snr_db=40`, `num_trials=3`.
-- Varied parameter: radial rays `rays in {16, 24, 30, 40}`.
-- AFLBreI: `lambda=1.0`, `K=20000`, update batch `B=100`, probe batch `M=16`, `beta=1.0`, `record_every=500`.
-- Oracle-LBreI: `lambda=1.0`, `K=20000`, `beta=1.0`, exact-gradient Polyak step, `record_every=1`.
+- Varied parameter: radial rays `rays in {24, 30, 40, 51}`.
+- Reporting: the sampling-sweep horizontal axis uses the realized independent-real-coordinate ratio `m_real/n`, not an estimate derived from the nominal ray count.
+- AFLBreI: `lambda=2.0`, `K=20000`, update batch `B=100`, probe batch `M=16`, `beta=1.0`, `record_every=500`.
+- Oracle-LBreI: `lambda=2.0`, `K=20000`, `beta=1.0`, exact-gradient Polyak step, `record_every=1`.
 
 ```bash
 python main.py --exp csmri_noise_sweep
@@ -147,10 +152,10 @@ python main.py --exp csmri_noise_sweep
 CS-MRI noise sensitivity experiment. Varies the measurement SNR and reports PSNR/SSIM for each method.
 
 Current configuration:
-- Problem: Shepp-Logan CS-MRI, `img_size=128`, radial rays `30`, Haar wavelet, `num_trials=3`.
+- Problem: Shepp-Logan CS-MRI, `img_size=128`, radial rays `51`, Haar wavelet, `num_trials=3`.
 - Varied parameter: `snr_db in {20, 30, 40, None}`, where `None` is noiseless.
-- AFLBreI: `lambda=1.0`, `K=20000`, update batch `B=100`, probe batch `M=16`, `beta=1.0`, `record_every=500`.
-- Oracle-LBreI: `lambda=1.0`, `K=20000`, `beta=1.0`, exact-gradient Polyak step, `record_every=1`.
+- AFLBreI: `lambda=2.0`, `K=20000`, update batch `B=100`, probe batch `M=16`, `beta=1.0`, `record_every=500`.
+- Oracle-LBreI: `lambda=2.0`, `K=20000`, `beta=1.0`, exact-gradient Polyak step, `record_every=1`.
 
 ```bash
 python main.py --exp deconv_compare

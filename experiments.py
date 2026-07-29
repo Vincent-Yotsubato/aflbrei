@@ -568,6 +568,7 @@ def summarize_csmri_trials(trial_results: List[Dict]) -> Dict:
         psnr_vals = [tr[method]["psnr"] for tr in trial_results]
         ssim_vals = [tr[method]["ssim"] for tr in trial_results]
         fwd_vals = [tr[method]["forward_calls"][-1] for tr in trial_results]
+        objective_vals = [tr[method]["objective"][-1] for tr in trial_results]
 
         out[method] = {
             "psnr_mean": float(np.mean(psnr_vals)),
@@ -576,9 +577,91 @@ def summarize_csmri_trials(trial_results: List[Dict]) -> Dict:
             "ssim_std": float(np.std(ssim_vals)),
             "forward_calls_mean": float(np.mean(fwd_vals)),
             "forward_calls_std": float(np.std(fwd_vals)),
+            "final_objective_mean": float(np.mean(objective_vals)),
+            "final_objective_std": float(np.std(objective_vals)),
         }
 
+    first_problem = trial_results[0]["problem"]
+    invariant_keys = (
+        "n",
+        "m_real",
+        "complex_mask_points",
+        "self_conjugate_count",
+        "conjugate_pair_count",
+        "sampling_ratio_real",
+        "mask_is_conjugate_symmetric",
+        "is_noiseless",
+        "f_star",
+        "f_star_basis",
+        "fourier_representation",
+        "conjugate_symmetric_mask",
+        "noise_coordinates",
+        "noise_normalization",
+        "phantom_name",
+        "rays",
+        "snr_db",
+    )
+    problem_summary = {key: first_problem[key] for key in invariant_keys}
+
+    diagnostic_keys = (
+        "adjoint_relative_error",
+        "row_isometry_relative_error",
+        "consistency_relative_residual",
+    )
+    for key in diagnostic_keys:
+        problem_summary[key] = float(
+            max(tr["problem"][key] for tr in trial_results)
+        )
+    problem_summary["diagnostic_aggregation"] = "max_across_trials"
+
+    realized_snr_values = [
+        tr["problem"]["realized_snr_db"] for tr in trial_results
+    ]
+    if all(value is None for value in realized_snr_values):
+        problem_summary["realized_snr_db"] = None
+        problem_summary["realized_snr_db_std"] = 0.0
+    else:
+        realized_snr_values = np.asarray(realized_snr_values, dtype=float)
+        problem_summary["realized_snr_db"] = float(np.mean(realized_snr_values))
+        problem_summary["realized_snr_db_std"] = float(np.std(realized_snr_values))
+
+    out["problem"] = problem_summary
     return out
+
+
+def validate_csmri_problem(problem: Dict, cfg) -> None:
+    if not problem["mask_is_conjugate_symmetric"]:
+        raise RuntimeError("CS-MRI mask is not conjugate symmetric")
+
+    tolerance = 1e-10
+    for key in (
+        "adjoint_relative_error",
+        "row_isometry_relative_error",
+        "consistency_relative_residual",
+    ):
+        if problem[key] >= tolerance:
+            raise RuntimeError(
+                f"CS-MRI diagnostic {key}={problem[key]:.3e} "
+                f"exceeds {tolerance:.1e}"
+            )
+
+    snr_db = getattr(cfg.problem, "snr_db", None)
+    noise_sigma = getattr(cfg.problem, "noise_sigma", None)
+    if snr_db is not None and noise_sigma is None:
+        if abs(problem["realized_snr_db"] - snr_db) >= 1e-8:
+            raise RuntimeError(
+                "CS-MRI realized SNR does not match the configured SNR"
+            )
+
+    for method_name, method_cfg in (
+        ("AFLBreI", cfg.AFLBreI),
+        ("Oracle-LBreI", cfg.oracle),
+    ):
+        if method_cfg.f_star != problem["f_star"]:
+            raise ValueError(
+                f"{method_name} f_star={method_cfg.f_star} does not match "
+                f"the exact CS-MRI optimum {problem['f_star']}"
+            )
 
 
 def run_csmri_trial(
@@ -589,6 +672,7 @@ def run_csmri_trial(
 ) -> Dict:
     set_random_seed(trial_seed)
     problem = build_csmri_problem(cfg.problem)
+    validate_csmri_problem(problem, cfg)
     operator = problem["operator"]
     b = problem["b"]
     x_true = problem["x_true"]
@@ -629,6 +713,26 @@ def run_csmri_trial(
         "phantom_name": getattr(cfg.problem, "phantom_name", "shepp_logan"),
         "rays": cfg.problem.rays,
         "snr_db": cfg.problem.snr_db,
+        "n": problem["n"],
+        "m_real": problem["m_real"],
+        "complex_mask_points": problem["complex_mask_points"],
+        "self_conjugate_count": problem["self_conjugate_count"],
+        "conjugate_pair_count": problem["conjugate_pair_count"],
+        "sampling_ratio_real": problem["sampling_ratio_real"],
+        "mask_is_conjugate_symmetric": problem["mask_is_conjugate_symmetric"],
+        "adjoint_relative_error": problem["adjoint_relative_error"],
+        "row_isometry_relative_error": problem["row_isometry_relative_error"],
+        "consistency_relative_residual": problem[
+            "consistency_relative_residual"
+        ],
+        "realized_snr_db": problem["realized_snr_db"],
+        "is_noiseless": problem["is_noiseless"],
+        "f_star": problem["f_star"],
+        "f_star_basis": problem["f_star_basis"],
+        "fourier_representation": problem["fourier_representation"],
+        "conjugate_symmetric_mask": problem["conjugate_symmetric_mask"],
+        "noise_coordinates": problem["noise_coordinates"],
+        "noise_normalization": problem["noise_normalization"],
     }
     return results
 

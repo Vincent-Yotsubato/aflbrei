@@ -123,7 +123,7 @@ def plot_mri_reconstruction(img_true, mask, results_dict, save_path=None):
     axes[0].set_title("Ground Truth")
     axes[0].axis("off")
 
-    axes[1].imshow(mask, cmap="gray")
+    axes[1].imshow(np.fft.fftshift(mask), cmap="gray")
     axes[1].set_title("Sampling Mask")
     axes[1].axis("off")
 
@@ -147,7 +147,18 @@ def plot_csmri_metric_sweep(summary_dict, metric_key, save_path=None):
     case_names = list(summary_dict.keys())
     methods = [m for m in ["AFLBreI", "Oracle-LBreI"] if m in next(iter(summary_dict.values()))]
 
-    x = np.arange(len(case_names))
+    sampling_ratios = [
+        summary_dict[case].get("problem", {}).get("sampling_ratio_real")
+        for case in case_names
+    ]
+    use_real_sampling_axis = (
+        all(ratio is not None for ratio in sampling_ratios)
+        and not np.allclose(sampling_ratios, sampling_ratios[0])
+    )
+    if use_real_sampling_axis:
+        x = 100.0 * np.asarray(sampling_ratios, dtype=float)
+    else:
+        x = np.arange(len(case_names))
     plt.figure(figsize=(6.5, 4.2))
 
     for method in methods:
@@ -155,7 +166,11 @@ def plot_csmri_metric_sweep(summary_dict, metric_key, save_path=None):
         stds = [summary_dict[c][method][f"{metric_key}_std"] for c in case_names]
         plt.errorbar(x, means, yerr=stds, marker="o", capsize=4, label=method)
 
-    plt.xticks(x, case_names, rotation=20)
+    if use_real_sampling_axis:
+        plt.xticks(x, [f"{ratio:.1f}%" for ratio in x])
+        plt.xlabel(r"Real sampling ratio $m_{\rm R}/n$")
+    else:
+        plt.xticks(x, case_names, rotation=20)
     plt.ylabel(metric_key.upper())
     plt.grid(True, alpha=0.3)
     plt.legend(frameon=True)
